@@ -1,6 +1,19 @@
-# Tauri + Vue + TypeScript
+# BeepFlow
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Player de música local, offline e multiplataforma (Desktop e Android), construído com Tauri 2.0 + Vue 3.
+
+## Stack
+
+- **Backend:** Rust + Tauri 2.0
+- **Frontend:** Vue 3 (Composition API) + Vite + TypeScript + Pinia
+- **Estilização:** Tailwind CSS
+
+## Desenvolvimento
+
+```bash
+npm install
+npm run tauri dev
+```
 
 ## Recommended IDE Setup
 
