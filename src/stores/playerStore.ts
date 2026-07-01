@@ -1,5 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 
 export interface Track {
   id: string;
@@ -11,6 +13,13 @@ export interface Track {
   coverUrl?: string;
 }
 
+export interface Song {
+  file_path: string;
+  title: string;
+  artist: string;
+  album: string;
+}
+
 export type LoopMode = "off" | "one" | "all";
 
 export const usePlayerStore = defineStore("player", () => {
@@ -20,6 +29,9 @@ export const usePlayerStore = defineStore("player", () => {
   const volume = ref(1);
   const loopMode = ref<LoopMode>("off");
   const isShuffle = ref(false);
+
+  const playlist = ref<Song[]>([]);
+  const currentFolder = ref("");
 
   const currentTrack = computed(() => queue.value[currentIndex.value] ?? null);
   const hasPrevious = computed(() => currentIndex.value > 0);
@@ -80,6 +92,14 @@ export const usePlayerStore = defineStore("player", () => {
     volume.value = Math.min(1, Math.max(0, value));
   }
 
+  async function loadFolder() {
+    const selected = await open({ directory: true, multiple: false });
+    if (!selected || Array.isArray(selected)) return;
+
+    currentFolder.value = selected;
+    playlist.value = await invoke<Song[]>("scan_directory", { path: selected });
+  }
+
   return {
     queue,
     currentIndex,
@@ -90,6 +110,8 @@ export const usePlayerStore = defineStore("player", () => {
     currentTrack,
     hasPrevious,
     hasNext,
+    playlist,
+    currentFolder,
     setQueue,
     playTrackAt,
     togglePlay,
@@ -98,5 +120,6 @@ export const usePlayerStore = defineStore("player", () => {
     toggleShuffle,
     cycleLoopMode,
     setVolume,
+    loadFolder,
   };
 });
