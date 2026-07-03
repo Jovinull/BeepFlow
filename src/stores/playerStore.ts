@@ -3,16 +3,6 @@ import { ref, computed } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 
-export interface Track {
-  id: string;
-  path: string;
-  title: string;
-  artist: string;
-  album: string;
-  duration: number;
-  coverUrl?: string;
-}
-
 export interface Song {
   file_path: string;
   title: string;
@@ -20,77 +10,41 @@ export interface Song {
   album: string;
 }
 
-export type LoopMode = "off" | "one" | "all";
+export type RepeatMode = "off" | "all" | "one";
+
+function fisherYatesShuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
 
 export const usePlayerStore = defineStore("player", () => {
-  const queue = ref<Track[]>([]);
-  const currentIndex = ref(-1);
-  const isPlaying = ref(false);
-  const volume = ref(1);
-  const loopMode = ref<LoopMode>("off");
-  const isShuffle = ref(false);
-
   const playlist = ref<Song[]>([]);
   const currentFolder = ref("");
 
-  const currentTrack = computed(() => queue.value[currentIndex.value] ?? null);
-  const hasPrevious = computed(() => currentIndex.value > 0);
-  const hasNext = computed(
-    () => currentIndex.value < queue.value.length - 1 || loopMode.value === "all",
+  const currentSong = ref<Song | null>(null);
+  const isPlaying = ref(false);
+  const currentTime = ref(0);
+  const duration = ref(0);
+  const volume = ref(1);
+
+  const isShuffle = ref(false);
+  const repeatMode = ref<RepeatMode>("off");
+  const shuffleQueue = ref<Song[]>([]);
+
+  const activeQueue = computed(() => (isShuffle.value ? shuffleQueue.value : playlist.value));
+  const currentIndex = computed(() =>
+    currentSong.value
+      ? activeQueue.value.findIndex((song) => song.file_path === currentSong.value!.file_path)
+      : -1,
   );
-
-  function setQueue(tracks: Track[], startIndex = 0) {
-    queue.value = tracks;
-    currentIndex.value = tracks.length > 0 ? startIndex : -1;
-    isPlaying.value = tracks.length > 0;
-  }
-
-  function playTrackAt(index: number) {
-    if (index < 0 || index >= queue.value.length) return;
-    currentIndex.value = index;
-    isPlaying.value = true;
-  }
-
-  function togglePlay() {
-    if (currentTrack.value) isPlaying.value = !isPlaying.value;
-  }
-
-  function next() {
-    if (queue.value.length === 0) return;
-    if (isShuffle.value) {
-      currentIndex.value = Math.floor(Math.random() * queue.value.length);
-      return;
-    }
-    if (currentIndex.value < queue.value.length - 1) {
-      currentIndex.value++;
-    } else if (loopMode.value === "all") {
-      currentIndex.value = 0;
-    } else {
-      isPlaying.value = false;
-    }
-  }
-
-  function previous() {
-    if (queue.value.length === 0) return;
-    if (currentIndex.value > 0) {
-      currentIndex.value--;
-    } else if (loopMode.value === "all") {
-      currentIndex.value = queue.value.length - 1;
-    }
-  }
-
-  function toggleShuffle() {
-    isShuffle.value = !isShuffle.value;
-  }
-
-  function cycleLoopMode() {
-    loopMode.value =
-      loopMode.value === "off" ? "all" : loopMode.value === "all" ? "one" : "off";
-  }
-
-  function setVolume(value: number) {
-    volume.value = Math.min(1, Math.max(0, value));
-  }
+  const hasPrevious = computed(() => currentIndex.value > 0 || repeatMode.value === "all");
+  const hasNext = computed(
+    () => currentIndex.value >= 0 && currentIndex.value < activeQueue.value.length - 1 || repeatMode.value === "all",
+  );
 
   async function loadFolder() {
     const selected = await open({ directory: true, multiple: false });
@@ -98,28 +52,82 @@ export const usePlayerStore = defineStore("player", () => {
 
     currentFolder.value = selected;
     playlist.value = await invoke<Song[]>("scan_directory", { path: selected });
+    if (isShuffle.value) shuffleQueue.value = fisherYatesShuffle(playlist.value);
+  }
+
+  function playSong(song: Song) {
+    currentSong.value = song;
+    isPlaying.value = true;
+  }
+
+  function togglePlay() {
+    if (currentSong.value) isPlaying.value = !isPlaying.value;
+  }
+
+  function nextSong() {
+    const queue = activeQueue.value;
+    if (queue.length === 0) return;
+
+    const index = currentIndex.value;
+    if (index < queue.length - 1) {
+      currentSong.value = queue[index + 1];
+      isPlaying.value = true;
+    } else if (repeatMode.value === "all") {
+      currentSong.value = queue[0];
+      isPlaying.value = true;
+    } else {
+      isPlaying.value = false;
+    }
+  }
+
+  function prevSong() {
+    const queue = activeQueue.value;
+    if (queue.length === 0) return;
+
+    const index = currentIndex.value;
+    if (index > 0) {
+      currentSong.value = queue[index - 1];
+      isPlaying.value = true;
+    } else if (repeatMode.value === "all") {
+      currentSong.value = queue[queue.length - 1];
+      isPlaying.value = true;
+    }
+  }
+
+  function toggleShuffle() {
+    isShuffle.value = !isShuffle.value;
+    shuffleQueue.value = isShuffle.value ? fisherYatesShuffle(playlist.value) : [];
+  }
+
+  function cycleRepeatMode() {
+    repeatMode.value =
+      repeatMode.value === "off" ? "all" : repeatMode.value === "all" ? "one" : "off";
+  }
+
+  function setVolume(value: number) {
+    volume.value = Math.min(1, Math.max(0, value));
   }
 
   return {
-    queue,
-    currentIndex,
-    isPlaying,
-    volume,
-    loopMode,
-    isShuffle,
-    currentTrack,
-    hasPrevious,
-    hasNext,
     playlist,
     currentFolder,
-    setQueue,
-    playTrackAt,
-    togglePlay,
-    next,
-    previous,
-    toggleShuffle,
-    cycleLoopMode,
-    setVolume,
+    currentSong,
+    isPlaying,
+    currentTime,
+    duration,
+    volume,
+    isShuffle,
+    repeatMode,
+    shuffleQueue,
+    hasPrevious,
+    hasNext,
     loadFolder,
+    playSong,
+    togglePlay,
+    nextSong,
+    prevSong,
+    toggleShuffle,
+    cycleRepeatMode,
+    setVolume,
   };
 });
