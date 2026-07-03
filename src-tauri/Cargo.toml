@@ -26,4 +26,5 @@ tauri-plugin-fs = "2.5.1"
 tauri-plugin-dialog = "2.7.1"
 lofty = { version = "0.24.0", features = ["serde"] }
 walkdir = "2.5.0"
+base64 = "0.22.1"
 

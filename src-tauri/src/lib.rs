@@ -1,3 +1,5 @@
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use serde::Serialize;
@@ -62,13 +64,38 @@ fn scan_directory(path: String) -> Vec<Song> {
         .collect()
 }
 
+/// Extrai a capa embutida (se houver) de um único arquivo, sob demanda.
+/// Não é chamado durante `scan_directory` para não travar a varredura em pastas grandes.
+#[tauri::command]
+fn get_album_art(file_path: String) -> String {
+    let tagged_file = match Probe::open(&file_path).and_then(|probe| probe.read()) {
+        Ok(file) => file,
+        Err(_) => return String::new(),
+    };
+
+    let tag = tagged_file
+        .primary_tag()
+        .or_else(|| tagged_file.first_tag());
+
+    let Some(picture) = tag.and_then(|tag| tag.pictures().first()) else {
+        return String::new();
+    };
+
+    let mime = picture
+        .mime_type()
+        .map(|mime_type| mime_type.as_str())
+        .unwrap_or("image/jpeg");
+
+    format!("data:{mime};base64,{}", STANDARD.encode(picture.data()))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![scan_directory])
+        .invoke_handler(tauri::generate_handler![scan_directory, get_album_art])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
