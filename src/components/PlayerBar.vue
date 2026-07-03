@@ -1,11 +1,30 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { usePlayerStore } from "../stores/playerStore";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { usePlayerStore, type Song } from "../stores/playerStore";
 
 const player = usePlayerStore();
+const appWindow = getCurrentWindow();
 const audioEl = ref<HTMLAudioElement | null>(null);
 const currentAlbumArt = ref("");
+
+function updateMediaSessionMetadata(song: Song | null, albumArt: string) {
+  if (!("mediaSession" in navigator)) return;
+
+  navigator.mediaSession.metadata = song
+    ? new MediaMetadata({
+        title: song.title,
+        artist: song.artist,
+        album: song.album,
+        artwork: albumArt ? [{ src: albumArt, type: "image/jpeg" }] : [],
+      })
+    : null;
+}
+
+function updateWindowTitle(song: Song | null, playing: boolean) {
+  appWindow.setTitle(playing && song ? `▶ ${song.title} - ${song.artist} | BeepFlow` : "BeepFlow");
+}
 
 function formatDuration(seconds: number) {
   if (!Number.isFinite(seconds)) return "0:00";
@@ -19,30 +38,39 @@ watch(
   async (song) => {
     player.currentTime = 0;
     player.duration = 0;
+    updateWindowTitle(song, player.isPlaying);
 
     if (!song) {
       currentAlbumArt.value = "";
+      updateMediaSessionMetadata(null, "");
       return;
     }
 
+    updateMediaSessionMetadata(song, "");
     const art = await invoke<string>("get_album_art", { filePath: song.file_path });
-    if (player.currentSong?.file_path === song.file_path) currentAlbumArt.value = art;
+    if (player.currentSong?.file_path === song.file_path) {
+      currentAlbumArt.value = art;
+      updateMediaSessionMetadata(song, art);
+    }
   },
 );
 
 watch(
   () => player.isPlaying,
   (playing) => {
-    if (!audioEl.value) return;
-    if (playing) audioEl.value.play();
-    else audioEl.value.pause();
+    if (audioEl.value) {
+      if (playing) audioEl.value.play();
+      else audioEl.value.pause();
+    }
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+    updateWindowTitle(player.currentSong, playing);
   },
 );
 
 watch(
-  () => player.volume,
-  (value) => {
-    if (audioEl.value) audioEl.value.volume = value;
+  () => [player.volume, player.isMuted] as const,
+  ([value, muted]) => {
+    if (audioEl.value) audioEl.value.volume = muted ? 0 : value;
   },
 );
 
@@ -67,13 +95,26 @@ function handleEnded() {
 }
 
 onMounted(() => {
-  if (audioEl.value) audioEl.value.volume = player.volume;
+  if (audioEl.value) audioEl.value.volume = player.isMuted ? 0 : player.volume;
+
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.setActionHandler("play", () => player.togglePlay());
+    navigator.mediaSession.setActionHandler("pause", () => player.togglePlay());
+    navigator.mediaSession.setActionHandler("previoustrack", () => player.prevSong());
+    navigator.mediaSession.setActionHandler("nexttrack", () => player.nextSong());
+  }
 });
 
 function handleSeek(event: Event) {
   const value = Number((event.target as HTMLInputElement).value);
   player.currentTime = value;
   if (audioEl.value) audioEl.value.currentTime = value;
+}
+
+function handleVolumeInput(event: Event) {
+  const value = Number((event.target as HTMLInputElement).value);
+  player.setVolume(value);
+  if (player.isMuted && value > 0) player.toggleMute();
 }
 </script>
 
@@ -193,14 +234,49 @@ function handleSeek(event: Event) {
     </div>
 
     <div class="flex flex-1 items-center justify-end gap-2">
+      <button
+        type="button"
+        class="text-neutral-400 hover:text-neutral-100"
+        title="Mudo"
+        @click="player.toggleMute()"
+      >
+        <svg
+          v-if="player.isMuted || player.volume === 0"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-4 w-4"
+        >
+          <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+          <path d="m17 9 6 6M23 9l-6 6" />
+        </svg>
+        <svg
+          v-else
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-4 w-4"
+        >
+          <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+        </svg>
+      </button>
       <input
         type="range"
         min="0"
         max="1"
         step="0.01"
-        class="w-28 accent-emerald-400"
-        :value="player.volume"
-        @input="player.setVolume(Number(($event.target as HTMLInputElement).value))"
+        class="w-24 accent-emerald-400"
+        :value="player.isMuted ? 0 : player.volume"
+        @input="handleVolumeInput"
       />
     </div>
   </footer>
