@@ -87,7 +87,7 @@ const { list, containerProps, wrapperProps } = useVirtualList(filteredPlaylist, 
         <div
           v-for="{ data: song } in list"
           :key="song.file_path"
-          class="grid h-[45px] cursor-pointer grid-cols-[1fr_1fr_1fr] items-center gap-4 border-b border-neutral-800 px-4 text-sm hover:bg-neutral-800/60"
+          class="grid h-[45px] cursor-pointer grid-cols-[1fr_1fr_1fr_auto] items-center gap-4 border-b border-neutral-800 px-4 text-sm hover:bg-neutral-800/60"
           :class="{ 'bg-neutral-800/80': player.currentSong?.file_path === song.file_path }"
           @click="player.playSong(song)"
         >
@@ -99,6 +99,28 @@ const { list, containerProps, wrapperProps } = useVirtualList(filteredPlaylist, 
           </span>
           <span class="truncate text-neutral-400">{{ song.artist }}</span>
           <span class="truncate text-neutral-400">{{ song.album }}</span>
+          <button
+            type="button"
+            class="shrink-0 text-neutral-500 hover:text-neutral-300"
+            :class="{ 'text-emerald-400 hover:text-emerald-300': player.favorites.includes(song.file_path) }"
+            title="Favoritar"
+            @click.stop="player.toggleFavorite(song.file_path)"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              :fill="player.favorites.includes(song.file_path) ? 'currentColor' : 'none'"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="h-4 w-4"
+            >
+              <path
+                d="M12 21s-6.716-4.35-9.428-8.09C.94 10.522 1.08 7.11 3.6 5.34c2.148-1.51 4.774-.99 6.4.86L12 8.4l2-2.2c1.626-1.85 4.252-2.37 6.4-.86 2.52 1.77 2.66 5.182 1.028 7.57C18.716 16.65 12 21 12 21Z"
+              />
+            </svg>
+          </button>
         </div>
       </div>
     </div>
