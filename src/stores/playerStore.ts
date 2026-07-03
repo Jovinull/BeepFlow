@@ -36,6 +36,8 @@ export const usePlayerStore = defineStore("player", () => {
   const repeatMode = ref<RepeatMode>("off");
   const shuffleQueue = ref<Song[]>([]);
 
+  const favorites = ref<string[]>([]);
+
   const activeQueue = computed(() => (isShuffle.value ? shuffleQueue.value : playlist.value));
   const currentIndex = computed(() =>
     currentSong.value
@@ -45,6 +47,9 @@ export const usePlayerStore = defineStore("player", () => {
   const hasPrevious = computed(() => currentIndex.value > 0 || repeatMode.value === "all");
   const hasNext = computed(
     () => currentIndex.value >= 0 && currentIndex.value < activeQueue.value.length - 1 || repeatMode.value === "all",
+  );
+  const favoriteSongs = computed(() =>
+    playlist.value.filter((song) => favorites.value.includes(song.file_path)),
   );
 
   async function scanFolder(path: string) {
@@ -117,6 +122,12 @@ export const usePlayerStore = defineStore("player", () => {
     isMuted.value = !isMuted.value;
   }
 
+  function toggleFavorite(filePath: string) {
+    const index = favorites.value.indexOf(filePath);
+    if (index === -1) favorites.value.push(filePath);
+    else favorites.value.splice(index, 1);
+  }
+
   return {
     playlist,
     currentFolder,
@@ -129,8 +140,10 @@ export const usePlayerStore = defineStore("player", () => {
     isShuffle,
     repeatMode,
     shuffleQueue,
+    favorites,
     hasPrevious,
     hasNext,
+    favoriteSongs,
     scanFolder,
     loadFolder,
     playSong,
@@ -141,9 +154,10 @@ export const usePlayerStore = defineStore("player", () => {
     cycleRepeatMode,
     setVolume,
     toggleMute,
+    toggleFavorite,
   };
 }, {
   persist: {
-    pick: ["currentFolder", "volume", "isMuted"],
+    pick: ["currentFolder", "volume", "isMuted", "favorites"],
   },
 });
