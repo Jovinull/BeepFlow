@@ -167,10 +167,10 @@ function handleVolumeInput(event: Event) {
     </div>
 
     <div class="flex flex-1 flex-col items-center gap-1">
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-3 sm:gap-4">
         <button
           type="button"
-          class="text-neutral-400 hover:text-neutral-100"
+          class="hidden text-neutral-400 hover:text-neutral-100 sm:inline"
           :class="{ 'text-emerald-400': player.isShuffle }"
           title="Aleatório"
           @click="player.toggleShuffle()"
@@ -206,7 +206,7 @@ function handleVolumeInput(event: Event) {
         </button>
         <button
           type="button"
-          class="text-neutral-400 hover:text-neutral-100"
+          class="hidden text-neutral-400 hover:text-neutral-100 sm:inline"
           :class="{ 'text-emerald-400': player.repeatMode !== 'off' }"
           title="Repetir"
           @click="player.cycleRepeatMode()"
@@ -233,7 +233,7 @@ function handleVolumeInput(event: Event) {
       </div>
     </div>
 
-    <div class="flex flex-1 items-center justify-end gap-2">
+    <div class="hidden flex-1 items-center justify-end gap-2 sm:flex">
       <button
         type="button"
         class="text-neutral-400 hover:text-neutral-100"
