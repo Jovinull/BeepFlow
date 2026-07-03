@@ -30,6 +30,7 @@ export const usePlayerStore = defineStore("player", () => {
   const currentTime = ref(0);
   const duration = ref(0);
   const volume = ref(1);
+  const isMuted = ref(false);
 
   const isShuffle = ref(false);
   const repeatMode = ref<RepeatMode>("off");
@@ -112,6 +113,10 @@ export const usePlayerStore = defineStore("player", () => {
     volume.value = Math.min(1, Math.max(0, value));
   }
 
+  function toggleMute() {
+    isMuted.value = !isMuted.value;
+  }
+
   return {
     playlist,
     currentFolder,
@@ -120,6 +125,7 @@ export const usePlayerStore = defineStore("player", () => {
     currentTime,
     duration,
     volume,
+    isMuted,
     isShuffle,
     repeatMode,
     shuffleQueue,
@@ -134,9 +140,10 @@ export const usePlayerStore = defineStore("player", () => {
     toggleShuffle,
     cycleRepeatMode,
     setVolume,
+    toggleMute,
   };
 }, {
   persist: {
-    pick: ["currentFolder"],
+    pick: ["currentFolder", "volume", "isMuted"],
   },
 });
