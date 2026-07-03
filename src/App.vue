@@ -19,7 +19,7 @@ onMounted(() => {
     <div class="flex min-h-0 flex-1">
       <AppSidebar :active="activeSection" @select="activeSection = $event" />
 
-      <main class="min-w-0 flex-1 overflow-y-auto p-6">
+      <main class="min-h-0 min-w-0 flex-1 overflow-hidden p-6">
         <FoldersView v-if="activeSection === 'folders'" />
         <ArtistsView v-else />
       </main>
