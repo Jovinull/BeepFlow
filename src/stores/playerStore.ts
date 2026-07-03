@@ -46,13 +46,17 @@ export const usePlayerStore = defineStore("player", () => {
     () => currentIndex.value >= 0 && currentIndex.value < activeQueue.value.length - 1 || repeatMode.value === "all",
   );
 
+  async function scanFolder(path: string) {
+    playlist.value = await invoke<Song[]>("scan_directory", { path });
+    if (isShuffle.value) shuffleQueue.value = fisherYatesShuffle(playlist.value);
+  }
+
   async function loadFolder() {
     const selected = await open({ directory: true, multiple: false });
     if (!selected || Array.isArray(selected)) return;
 
     currentFolder.value = selected;
-    playlist.value = await invoke<Song[]>("scan_directory", { path: selected });
-    if (isShuffle.value) shuffleQueue.value = fisherYatesShuffle(playlist.value);
+    await scanFolder(selected);
   }
 
   function playSong(song: Song) {
@@ -121,6 +125,7 @@ export const usePlayerStore = defineStore("player", () => {
     shuffleQueue,
     hasPrevious,
     hasNext,
+    scanFolder,
     loadFolder,
     playSong,
     togglePlay,
@@ -130,4 +135,8 @@ export const usePlayerStore = defineStore("player", () => {
     cycleRepeatMode,
     setVolume,
   };
+}, {
+  persist: {
+    pick: ["currentFolder"],
+  },
 });

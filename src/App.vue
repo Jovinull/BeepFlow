@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import AppSidebar, { type SidebarSection } from "./components/AppSidebar.vue";
 import PlayerBar from "./components/PlayerBar.vue";
 import FoldersView from "./views/FoldersView.vue";
 import ArtistsView from "./views/ArtistsView.vue";
+import { usePlayerStore } from "./stores/playerStore";
 
 const activeSection = ref<SidebarSection>("folders");
+const player = usePlayerStore();
+
+onMounted(() => {
+  if (player.currentFolder) player.scanFolder(player.currentFolder);
+});
 </script>
 
 <template>
