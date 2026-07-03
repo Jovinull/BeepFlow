@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { usePlayerStore } from "../stores/playerStore";
 
 const player = usePlayerStore();
 const audioEl = ref<HTMLAudioElement | null>(null);
+const currentAlbumArt = ref("");
 
 function formatDuration(seconds: number) {
   if (!Number.isFinite(seconds)) return "0:00";
@@ -15,9 +16,17 @@ function formatDuration(seconds: number) {
 
 watch(
   () => player.currentSong,
-  () => {
+  async (song) => {
     player.currentTime = 0;
     player.duration = 0;
+
+    if (!song) {
+      currentAlbumArt.value = "";
+      return;
+    }
+
+    const art = await invoke<string>("get_album_art", { filePath: song.file_path });
+    if (player.currentSong?.file_path === song.file_path) currentAlbumArt.value = art;
   },
 );
 
@@ -81,7 +90,31 @@ function handleSeek(event: Event) {
     />
 
     <div class="flex min-w-0 flex-1 items-center gap-3">
-      <div class="h-12 w-12 shrink-0 rounded bg-neutral-800"></div>
+      <div class="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-gray-800 shadow-lg">
+        <img
+          v-if="currentAlbumArt"
+          :src="currentAlbumArt"
+          alt="Capa do álbum"
+          class="h-full w-full object-cover transition-opacity duration-300"
+        />
+        <div v-else class="flex h-full w-full items-center justify-center text-neutral-500">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            class="h-6 w-6"
+          >
+            <path
+              d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+      </div>
       <div class="min-w-0">
         <p class="truncate text-sm font-medium text-neutral-100">
           {{ player.currentSong?.title ?? "Nenhuma música tocando" }}
