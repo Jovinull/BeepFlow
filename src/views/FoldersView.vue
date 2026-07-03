@@ -34,8 +34,15 @@ const player = usePlayerStore();
         v-for="song in player.playlist"
         :key="song.file_path"
         class="grid cursor-pointer grid-cols-[1fr_1fr_1fr] gap-4 px-4 py-2 text-sm hover:bg-neutral-800/60"
+        :class="{ 'bg-neutral-800/80': player.currentSong?.file_path === song.file_path }"
+        @click="player.playSong(song)"
       >
-        <span class="truncate text-neutral-100">{{ song.title }}</span>
+        <span
+          class="truncate"
+          :class="player.currentSong?.file_path === song.file_path ? 'text-emerald-400' : 'text-neutral-100'"
+        >
+          {{ song.title }}
+        </span>
         <span class="truncate text-neutral-400">{{ song.artist }}</span>
         <span class="truncate text-neutral-400">{{ song.album }}</span>
       </li>
